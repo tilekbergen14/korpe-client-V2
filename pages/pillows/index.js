@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import {
+  Select,
+  MenuItem,
   Typography,
   Box,
   TextField,
@@ -23,9 +25,13 @@ export default function Index(props) {
   const [quantity, setQuantity] = useState("");
 
   const [items, setItems] = useState(props.items);
+  const [pillow, setPillow] = useState(props.pillow);
+  const [materials, setMaterials] = useState(props.materials);
   const [selectedIndex, setSelectedIndex] = useState(null);
   const [adding, setAdding] = useState("");
   const [isAdmin, setIsAdmin] = useState(null);
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [selectedMaterial, setSelectedMaterial] = useState(null);
 
   useEffect(() => {
     const user = JSON.parse(localStorage.getItem("user"));
@@ -41,7 +47,7 @@ export default function Index(props) {
     try {
       const response = await axios.post(
         `${process.env.server}/pillow`,
-        { name, price, length, id: selectedIndex, weight, quantity },
+        { name, price, length, id: selectedIndex, weight, quantity, selectedItem, selectedMaterial },
         {
           headers: {
             authorization: "Bearer " + user.token,
@@ -50,14 +56,14 @@ export default function Index(props) {
       );
 
       if (selectedIndex) {
-        setItems(
-          items.map((item) =>
+        setPillow(
+          pillow.map((item) =>
             item._id === selectedIndex ? { ...response.data } : item
           )
         );
       } else {
         const newItem = response.data;
-        setItems([...items, newItem]);
+        setPillow([...pillow, newItem]);
       }
       setName("");
       setPrice("");
@@ -65,6 +71,8 @@ export default function Index(props) {
       setQuantity("");
       setWeight("");
       setAdding("");
+      setSelectedItem(null);
+      setSelectedMaterial(null);
       setSelectedIndex(null);
     } catch (error) {
       console.error("Error adding/updating item:", error);
@@ -79,6 +87,12 @@ export default function Index(props) {
     setWeight(item.weight);
     setQuantity(item.quantity);
     setSelectedIndex(item._id);
+   const selectedItem = items.find(i => i._id === item.item?._id);
+  setSelectedItem(selectedItem || null);
+
+  // Find the corresponding material from the materials list
+  const selectedMaterial = materials.find(m => m._id === item.material?._id);
+  setSelectedMaterial(selectedMaterial || null);
   };
 
   return (
@@ -129,7 +143,13 @@ export default function Index(props) {
                   <strong>Бағасы (₸)</strong>
                 </TableCell>
                 <TableCell>
+                  <strong>Мата</strong>
+                </TableCell>
+                <TableCell>
                   <strong>Ұзындығы (М)</strong>
+                </TableCell>
+                <TableCell>
+                  <strong>Шикізат</strong>
                 </TableCell>
                 <TableCell>
                   <strong>Салмағы (КГ)</strong>
@@ -140,8 +160,8 @@ export default function Index(props) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {items.length > 0 ? (
-                items.map((item, index) => (
+              {pillow.length > 0 ? (
+                pillow.map((item, index) => (
                   <TableRow
                     key={index}
                     onClick={() => handleRowClick(item, index)}
@@ -153,7 +173,9 @@ export default function Index(props) {
                   >
                     <TableCell>{item.name}</TableCell>
                     <TableCell>{item.price}₸</TableCell>
+                    <TableCell>{item.item?.name}</TableCell>
                     <TableCell>{item.length}м</TableCell>
+                    <TableCell>{item.material?.name}</TableCell>
                     <TableCell>{item.weight}кг</TableCell>
                     <TableCell>{item.quantity}шт</TableCell>
                   </TableRow>
@@ -205,6 +227,12 @@ export default function Index(props) {
             onChange={(e) => setPrice(e.target.value)}
             required
           />
+          <Dropdown
+            title="Мата"
+            data={items}
+            selected={selectedItem}
+            setSelected={setSelectedItem}
+          />
           <TextField
             label="Ұзындығы"
             type="number"
@@ -214,6 +242,12 @@ export default function Index(props) {
             value={length}
             onChange={(e) => setLength(e.target.value)}
             required
+          />
+          <Dropdown
+              title="Шикізат"
+              data={materials}
+              selected={selectedMaterial}
+              setSelected={setSelectedMaterial}
           />
           <TextField
             label="Салмағы"
@@ -256,16 +290,55 @@ export default function Index(props) {
   );
 }
 
+const Dropdown = ({ title, data, selected, setSelected }) => (
+  <Box width={"100%"}>
+    <Select
+      fullWidth
+      value={selected || ""}
+      onChange={(e) => setSelected(e.target.value)}
+      displayEmpty
+    >
+      <MenuItem value="">Таңдаңыз</MenuItem>
+      {data.map((item) => (
+        <MenuItem key={item._id} value={item}>
+          {item.name}
+        </MenuItem>
+      ))}
+    </Select>
+  </Box>
+);
+
 export const getStaticProps = async () => {
   try {
-    const items = await axios.get(`${process.env.server}/pillow`);
+    const [pillowRes, itemsRes, materialsRes] = await Promise.all([
+      axios.get(`${process.env.server}/pillow`),
+      axios.get(`${process.env.server}/item`),
+      axios.get(`${process.env.server}/material`),
+    ]);
+
+    const items = (itemsRes.data || []).map(i => ({
+      _id: i._id,
+      name: i.name,
+    }));
+
+    const materials = (materialsRes.data || []).map(m => ({
+      _id: m._id,
+      name: m.name,
+    }));
+
     return {
-      props: { items: items.data || [] },
-      revalidate: 10, // Re-fetch data every 10 seconds
+      props: {
+        pillow: pillowRes.data || [],
+        items,
+        materials,
+      },
+      revalidate: 10,
     };
   } catch (err) {
+    console.error(err);
     return {
       notFound: true,
     };
   }
 };
+

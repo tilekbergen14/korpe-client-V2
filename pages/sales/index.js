@@ -17,6 +17,7 @@ import {
   DialogTitle,
   Card,
   CardContent,
+  CircularProgress
 } from "@mui/material";
 import axios from "axios";
 import { format } from "date-fns";
@@ -31,6 +32,7 @@ export default function SalesList() {
   const [selectedSale, setSelectedSale] = useState(null); // Track selected sale for modal
   const [openModal, setOpenModal] = useState(false); // Track modal open state
   const [allTotal, setAllTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchSales = async () => {
@@ -120,9 +122,10 @@ export default function SalesList() {
   };
 
   const onDelete = async (_id) => {
+    setLoading(true);
     const user = JSON.parse(localStorage.getItem("user"));
     try {
-      const response = await axios.delete(
+      await axios.delete(
         `${process.env.server}/sale`,
         {
           params: {
@@ -133,17 +136,17 @@ export default function SalesList() {
           headers: {
             authorization: "Bearer " + user.token,
           },
-        }
+        },
       );
 
-      if (response) {
-        // setLoading(false);
-        // setSelectedOrders([]);
-        // router.push("/sales");
+      const res = await axios.get(`${process.env.server}/sale`);
+      setSales(res.data || []);
+      if (res) {
+        setLoading(false);
       }
     } catch (error) {
       console.error("Error sending orders:", error);
-      // setLoading(false);
+      setLoading(false);
     }
   };
 
@@ -164,6 +167,29 @@ export default function SalesList() {
       alignItems="center"
       sx={{ position: "absolute", width: "100%", top: 0, height: "100vh" }}
     >
+      {loading && (
+              <Box
+                display="flex"
+                flexDirection="column"
+                alignItems="center"
+                justifyContent="center"
+                height="100vh"
+                sx={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  opacity: 0.5,
+                  backgroundColor: "black",
+                  zIndex: 999,
+                }}
+              >
+                <CircularProgress />
+                <Typography variant="h6" mt={2}>
+                  Деректер жүктелуде...
+                </Typography>
+              </Box>
+            )}
       <Box
         flex={8}
         bgcolor="white"
@@ -384,9 +410,28 @@ export default function SalesList() {
                                 {order.service?.name || "-"}
                               </TableCell>
                               <TableCell>
-                                {order.material?.name
-                                  ? `${order.material?.name} (${order.material?.price}₸ * ${order.weight}кг)`
-                                  : "-"}
+                                {order.material?.name || order.alypName ? (
+                                  <>
+                                    {order.material?.name && (
+                                      <>
+                                        {order.material.name} (
+                                        {order.material.price}₸ * {order.weight}
+                                        кг)
+                                      </>
+                                    )}
+
+                                    {order.alypName && (
+                                      <>
+                                        {order.material?.name && <br />}
+                                        {order.alypName} алып келді{" "}
+                                        {order.alypWeight}
+                                        кг
+                                      </>
+                                    )}
+                                  </>
+                                ) : (
+                                  "-"
+                                )}
                               </TableCell>
                               <TableCell>
                                 {order.case?.name

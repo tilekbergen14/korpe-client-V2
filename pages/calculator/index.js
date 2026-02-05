@@ -19,6 +19,8 @@ import {
 import axios from "axios";
 import { useRouter } from "next/router";
 import { TextField } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import RemoveIcon from "@mui/icons-material/Remove";
 
 export default function CalculatorPage(props) {
   const [items, setItems] = useState(props.items || []);
@@ -31,6 +33,10 @@ export default function CalculatorPage(props) {
   const [selectedService, setSelectedService] = useState(null);
   const [selectedMaterial, setSelectedMaterial] = useState(null);
   const [selectedCase, setSelectedCase] = useState(null);
+
+  const [showAlypKeldi, setShowAlypKeldi] = useState(false);
+  const [alypName, setAlypName] = useState(null);
+  const [alypWeight, setAlypWeight] = useState(null);
 
   const [lenght, setLenght] = useState(1);
   const [weight, setWeight] = useState(1);
@@ -73,6 +79,8 @@ export default function CalculatorPage(props) {
       service: selectedService,
       material: selectedMaterial,
       case: selectedCase,
+      alypName,
+      alypWeight,
       lenght,
       weight,
       quantity,
@@ -86,6 +94,8 @@ export default function CalculatorPage(props) {
     setSelectedService(null);
     setSelectedMaterial(null);
     setSelectedCase(null);
+    setAlypName(null);
+    setAlypWeight(null);
     setLenght(1);
     setWeight(1);
     setQuantity(1);
@@ -108,7 +118,7 @@ export default function CalculatorPage(props) {
           headers: {
             authorization: "Bearer " + user.token,
           },
-        }
+        },
       );
 
       if (response) {
@@ -172,22 +182,55 @@ export default function CalculatorPage(props) {
           selected={selectedService}
           setSelected={setSelectedService}
         />
-        <div className="flex">
-          <Dropdown
-            title="Шикізат"
-            data={materials}
-            selected={selectedMaterial}
-            setSelected={setSelectedMaterial}
-          />
-          <TextField
-            type="number"
-            label="Кг"
+        <div style={{ marginBottom: 12 }}>
+          <div className="flex">
+            <Dropdown
+              title="Шикізат"
+              data={materials}
+              selected={selectedMaterial}
+              setSelected={setSelectedMaterial}
+            />
+
+            <TextField
+              type="number"
+              label="Кг"
+              variant="outlined"
+              value={weight}
+              sx={{ mt: 5, ml: 1, width: 100 }}
+              onChange={(e) => setWeight(e.target.value)}
+            />
+          </div>
+
+          {/* Extra input fields */}
+          {showAlypKeldi && (
+            <div className="flex mt-3" style={{ marginBottom: 16 }}>
+              <TextField
+                label="Аты"
+                variant="outlined"
+                value={alypName}
+                sx={{ mr: 1, width: "100%" }}
+                onChange={(e) => setAlypName(e.target.value)}
+              />
+              <TextField
+                type="number"
+                label="Кг"
+                variant="outlined"
+                value={alypWeight}
+                sx={{ width: 100 }}
+                onChange={(e) => setAlypWeight(e.target.value)}
+              />
+            </div>
+          )}
+
+          <Button
+            startIcon={showAlypKeldi ? <RemoveIcon /> : <AddIcon />}
             variant="outlined"
-            value={weight}
-            sx={{ mt: 5, ml: 1, width: 100 }}
-            onChange={(e) => setWeight(e.target.value)}
-          />
+            onClick={() => setShowAlypKeldi(!showAlypKeldi)}
+          >
+            Алып келді
+          </Button>
         </div>
+
         <div className="flex">
           <Dropdown
             title="Қаптар"
@@ -225,7 +268,9 @@ export default function CalculatorPage(props) {
             value={client}
             sx={{ mt: 5 }}
             onChange={(e) => {
-              e.target.value !== "" && received !== 0 && received !== "" ? setCanSend(true) : setCanSend(false);
+              e.target.value !== "" && received !== 0 && received !== ""
+                ? setCanSend(true)
+                : setCanSend(false);
               setClient(e.target.value);
             }}
           />
@@ -287,14 +332,26 @@ export default function CalculatorPage(props) {
                         </TableCell>
                         <TableCell>{order.service?.name || "-"}</TableCell>
                         <TableCell>
-                          {order.material?.name
-                            ? order.material?.name +
-                              "(" +
-                              order.material?.price +
-                              "₸ * " +
-                              order.weight +
-                              "кг)"
-                            : "-"}
+                          {order.material?.name || order.alypName ? (
+                            <>
+                              {order.material?.name && (
+                                <>
+                                  {order.material.name} ({order.material.price}₸
+                                  * {order.weight}кг)
+                                </>
+                              )}
+
+                              {order.alypName && (
+                                <>
+                                  {order.material?.name && <br />}
+                                  {order.alypName} алып келді {order.alypWeight}
+                                  кг
+                                </>
+                              )}
+                            </>
+                          ) : (
+                            "-"
+                          )}
                         </TableCell>
                         <TableCell>
                           {order.case?.name
@@ -320,7 +377,13 @@ export default function CalculatorPage(props) {
                     </TableBody>
                   ))}
                 </Table>
-                <div style={{display: "flex", justifyContent: "space-between", marginTop: "8px"}}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    marginTop: "8px",
+                  }}
+                >
                   <Typography variant="h6" sx={{ m: 2 }}>
                     Жиынтық баға: {allTotal}₸
                   </Typography>
@@ -329,7 +392,9 @@ export default function CalculatorPage(props) {
                     variant="outlined"
                     value={received}
                     onChange={(e) => {
-                      e.target.value !== "" && client !== "" && allTotal >= e.target.value
+                      e.target.value !== "" &&
+                      client !== "" &&
+                      allTotal >= e.target.value
                         ? setCanSend(true)
                         : setCanSend(false);
                       setReceived(e.target.value);
